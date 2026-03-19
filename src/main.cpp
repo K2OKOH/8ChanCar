@@ -1,40 +1,64 @@
+
 #include <Arduino.h>
 #include <MotorDriver.h>
 
-// 电机驱动器初始化 (4轮驱动小车)
-MotorDriver motorDriver = MotorDriver(YF_4WDMW);
+MotorDriver motorDriver = MotorDriver(YF_IIC_RZ);
 
-// 电机方向配置
 const int offsetM1 = 1;
 const int offsetM2 = 1;
 const int offsetM3 = 1;
 const int offsetM4 = 1;
 
 void setup() {
-  // put your setup code here, to run once:
   Serial.begin(9600);
-  Serial.println("Motor Drive Start!");
-  
-  // 配置电机方向
+  Serial.println("Motor Drive Serial Control Start!");
+  motorDriver.begin();
   motorDriver.motorConfig(offsetM1, offsetM2, offsetM3, offsetM4);
+  motorDriver.setPWMFreq(50);
 }
 
 void loop() {
-  // put your main code here, to run repeatedly:
-  static bool hasRun = false;
-  
-  if (!hasRun) {
-    hasRun = true;
-    
-    // 小车前进，速度为200/255
-    Serial.println("小车前进中...");
-    motorDriver.setAllMotor(200);
-    
-    // 前进2秒
-    delay(2000);
-    
-    // 停止
-    motorDriver.setAllMotor(0);
-    Serial.println("小车停止");
+  if (Serial.available()) {
+    String cmd = Serial.readStringUntil('\n');
+    cmd.trim();
+    if (cmd == "M1F") {
+      motorDriver.setSingleMotor(M1, 4096);
+      Serial.println("M1 Forward");
+    } else if (cmd == "M1B") {
+      motorDriver.setSingleMotor(M1, -4096);
+      Serial.println("M1 Backward");
+    } else if (cmd == "M1S") {
+      motorDriver.setSingleMotor(M1, 0);
+      Serial.println("M1 Stop");
+    } else if (cmd == "M2F") {
+      motorDriver.setSingleMotor(M2, 4096);
+      Serial.println("M2 Forward");
+    } else if (cmd == "M2B") {
+      motorDriver.setSingleMotor(M2, -4096);
+      Serial.println("M2 Backward");
+    } else if (cmd == "M2S") {
+      motorDriver.setSingleMotor(M2, 0);
+      Serial.println("M2 Stop");
+    } else if (cmd == "M3F") {
+      motorDriver.setSingleMotor(M3, 4096);
+      Serial.println("M3 Forward");
+    } else if (cmd == "M3B") {
+      motorDriver.setSingleMotor(M3, -4096);
+      Serial.println("M3 Backward");
+    } else if (cmd == "M3S") {
+      motorDriver.setSingleMotor(M3, 0);
+      Serial.println("M3 Stop");
+    } else if (cmd == "M4F") {
+      motorDriver.setSingleMotor(M4, 4096);
+      Serial.println("M4 Forward");
+    } else if (cmd == "M4B") {
+      motorDriver.setSingleMotor(M4, -4096);
+      Serial.println("M4 Backward");
+    } else if (cmd == "M4S") {
+      motorDriver.setSingleMotor(M4, 0);
+      Serial.println("M4 Stop");
+    } else {
+      Serial.println("Unknown Command");
+    }
   }
 }

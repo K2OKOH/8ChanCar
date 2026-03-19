@@ -6,6 +6,7 @@
  *  Designed specifically to work with the Yfrobot Motor driver.
  *    L298P PM-R3(tb6612) MD(MD_01 , MD_02 , MD_03 , MD_04 , MD_GB36)
  *    IIC_TB(PCA9685 TB6612) valon(DRV8838X2) 4WDMW(DRV8838X4)
+ *    IIC_RZ(PCA9685 RZ7889X4)
  *
  *  BSD license, all text above must be included in any redistribution
  */
@@ -22,10 +23,15 @@
 #define YF_PMR3 2    // yfrobot PM-R3 module
 #define YF_MD 3    // yfrobot MD01 module
 #define YF_IIC_TB 7  // yfrobot PCA9685 IIC 4路电机驱动模块
+#define YF_IIC_RZ 6  // yfrobot PCA9685 IIC RZ7889 4路电机驱动模块
 #define YF_VALON 8   // yfrobot valon 小车 drv8838x2
 #define YF_4WDMW 9   // yfrobot 4wd 麦轮小车 drv8838x4
+#define YF_4WDMW_V6 10   // yfrobot 4wd 麦轮小车 PCA9685 IIC RZ7889
 
-extern uint8_t SerialDebug;  // 外部访问 串口使能变量
+// 只有当用户未定义SerialDebug时才使用默认值
+#ifndef SerialDebug
+#define SerialDebug 0
+#endif
 
 /*************** yfrobot PCA9685 IIC 4路电机驱动模块 参数 *****************/
 // REGISTER ADDRESSES
@@ -58,8 +64,7 @@ extern uint8_t SerialDebug;  // 外部访问 串口使能变量
 #define MODE1_RESTART 0x80 /**< Restart enabled */
 // MODE2 bits
 #define MODE2_OUTNE_0 0x01 /**< Active LOW output enable input */
-#define MODE2_OUTNE_1 \
-  0x02 /**< Active LOW output enable input - high impedience */
+#define MODE2_OUTNE_1 0x02 /**< Active LOW output enable input - high impedience */
 #define MODE2_OUTDRV 0x04 /**< totem pole structure vs open-drain */
 #define MODE2_OCH 0x08    /**< Outputs change on ACK vs STOP */
 #define MODE2_INVRT 0x10  /**< Output logic state inverted */
@@ -95,12 +100,24 @@ extern uint8_t SerialDebug;  // 外部访问 串口使能变量
 #define PCA9685_PRESCALE_MIN 3   /**< minimum prescale value */
 #define PCA9685_PRESCALE_MAX 255 /**< maximum prescale value */
 /*************** yfrobot PCA9685 IIC 4路电机驱动模块 参数 *****************/
-
 #define M1 1
 #define M2 2
 #define M3 3
 #define M4 4
 #define MAll 5
+
+/*************** PCA9685 IIC 4路电机驱动模块-RZ7889 舵机驱动引脚 参数 *****************/
+#define S1 YF_PCA9685_CH8   // SERVO 01 
+#define S2 YF_PCA9685_CH9   // SERVO 02
+#define S3 YF_PCA9685_CH10  // SERVO 03
+#define S4 YF_PCA9685_CH11  // SERVO 04
+#define S5 YF_PCA9685_CH12  // SERVO 05
+#define S6 YF_PCA9685_CH13  // SERVO 06
+#define S7 YF_PCA9685_CH14  // SERVO 07
+#define S8 YF_PCA9685_CH15  // SERVO 08
+
+#define SERVOMIN  102 // This is the 'minimum' pulse length count (out of 4096)
+#define SERVOMAX  512 // This is the 'maximum' pulse length count (out of 4096)
 
 //positive negative constant
 #define DIRP 1
@@ -129,7 +146,7 @@ class MotorDriver {
   void setAllMotor(int16_t speedall);  // 相同速度驱动所有电机
   void driverOneMotor(uint8_t _dirPin, uint8_t _pwmPin, int16_t _mspeed, int8_t _moffset = 1);
   
-  // PCA9685 IIC
+  // PCA9685 IIC (v1-TB6612X2 V2-RZ7889X4)
   void setAddress(const uint8_t addr);
   void setAddress(const uint8_t addr, TwoWire &i2c);
   void begin(uint8_t prescale = 0);
@@ -148,7 +165,14 @@ class MotorDriver {
   uint32_t getOscillatorFrequency(void);
   
   void driverOneMotor_IIC(uint8_t _in1Pin, uint8_t _in2Pin, uint8_t _pwmPin, int16_t _mspeed, int8_t _moffset = 1);// IIC_TB
+  void driverOneMotor_IIC_RZ(uint8_t _in1Pin, uint8_t _in2Pin, int16_t _mspeed, int8_t _moffset = 1);// IIC_RZ
   void stopMotor(uint8_t _mNum);  // 刹车
+
+  // PCA9685 SERVO (V2-RZ7889)
+  void servoWrite(uint8_t _servoNum, uint16_t _angle);
+
+  // PCA9685 初始化所有引脚
+  void initPCA9685Pins();
 
   // MD 
   unsigned int getMotorCurrent();
@@ -164,7 +188,7 @@ class MotorDriver {
   uint8_t _MBDIRPIN;  // 电机MB 方向
   uint8_t _MBPWMPIN;  // 电机MB PWM
 
-  // PCA9685 IIC 4路电机驱动模块 iic 通道
+  // PCA9685 IIC 4路电机驱动模块-TB6612 iic 通道
   uint8_t _M1IN1;  // 电机M1 输入1
   uint8_t _M1IN2;  // 电机M1 输入2
   uint8_t _M1PWM;  // 电机M1 PWM
@@ -177,6 +201,17 @@ class MotorDriver {
   uint8_t _M4IN1;  // 电机M4 输入1
   uint8_t _M4IN2;  // 电机M4 输入2
   uint8_t _M4PWM;  // 电机M4 PWM
+  
+  // PCA9685 IIC 4路电机驱动模块-RZ7889 iic 通道
+  // 20260108 更新 麦轮小车4WD V4板板共用下列参数
+  uint8_t _RZ_M1IN1;  // 电机M1 输入1
+  uint8_t _RZ_M1IN2;  // 电机M1 输入2
+  uint8_t _RZ_M2IN1;  // 电机M2 输入1
+  uint8_t _RZ_M2IN2;  // 电机M2 输入2
+  uint8_t _RZ_M3IN1;  // 电机M3 输入1
+  uint8_t _RZ_M3IN2;  // 电机M3 输入2
+  uint8_t _RZ_M4IN1;  // 电机M4 输入1
+  uint8_t _RZ_M4IN2;  // 电机M4 输入2
 
   uint8_t _i2caddr;
   TwoWire *_i2c;
